@@ -8,6 +8,11 @@
         <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     </PropertyGroup>
     <ItemGroup>
+        <EmbeddedResource Include="$(BaseIntermediateOutputPath)ProtonAlternativeHosts.seed"
+                          Condition="Exists('$(BaseIntermediateOutputPath)ProtonAlternativeHosts.seed')"
+                          LogicalName="ProtonVPN.Api.ProtonAlternativeHosts.seed" />
+    </ItemGroup>
+    <ItemGroup>
         <Compile Include="..\..\GlobalAssemblyInfo.cs">
             <Link>Properties\GlobalAssemblyInfo.cs</Link>
         </Compile>

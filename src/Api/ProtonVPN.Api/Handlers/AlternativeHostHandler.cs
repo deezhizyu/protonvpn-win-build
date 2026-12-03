@@ -327,6 +327,15 @@ public class AlternativeHostHandler : DelegatingHandler,
     {
         string alternativeRoutingHost = _alternativeRoutingHostGenerator.Generate(_isUserLoggedIn ? _settings.UniqueSessionId : null);
         IList<string> alternativeHosts = await _alternativeHostsManager.GetAsync(alternativeRoutingHost, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (alternativeHosts.IsNullOrEmpty())
+        {
+            alternativeHosts = EmbeddedAlternativeHosts.Get(_defaultApiHost, DateTimeOffset.UtcNow);
+            if (alternativeHosts.Count > 0)
+            {
+                _logger.Info<ApiLog>("Using the embedded Proton alternative routing seed.");
+            }
+        }
         ThrowIfNoAlternativeHostsExist(alternativeHosts);
 
         HttpResponseMessage httpResponseMessage = null;

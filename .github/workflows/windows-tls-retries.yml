@@ -26,9 +26,15 @@ jobs:
         with:
           dotnet-version: '10.0.404'
 
-      - name: Build Release API DLL and run retry tests
+      - name: Fetch Proton's public DNS seed
         shell: pwsh
-        run: dotnet test src/Api/ProtonVPN.Api.Tests/ProtonVPN.Api.Tests.csproj -c Release --filter 'FullyQualifiedName~RetryingHandlerTest|FullyQualifiedName~AlternativeHostHandlerTest'
+        run: python .github/scripts/build-alternative-api-seed.py src/Api/ProtonVPN.Api/obj/ProtonAlternativeHosts.seed
+
+      - name: Build Release API DLL and run retry tests
+        env:
+          PROTON_REQUIRE_API_SEED: '1'
+        shell: pwsh
+        run: dotnet test src/Api/ProtonVPN.Api.Tests/ProtonVPN.Api.Tests.csproj -c Release --filter 'FullyQualifiedName~RetryingHandlerTest|FullyQualifiedName~AlternativeHostHandlerTest|FullyQualifiedName~EmbeddedAlternativeHostsTest'
 
       - name: Verify Release API DLL
         shell: pwsh
@@ -41,7 +47,7 @@ jobs:
       - name: Upload only ProtonVPN.Api.dll
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: protonvpn-api-5.1.10-tls-retries
+          name: protonvpn-api-5.1.10-tls-retries-seeded
           path: src/bin/ProtonVPN.Api.dll
           if-no-files-found: error
           retention-days: 7
