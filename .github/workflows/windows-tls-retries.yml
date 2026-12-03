@@ -1,4 +1,4 @@
-name: Proton VPN Windows x64 development build
+name: Proton VPN API DLL
 on:
   push:
     branches:
@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: '1'
       DOTNET_NOLOGO: '1'
@@ -26,29 +26,22 @@ jobs:
         with:
           dotnet-version: '10.0.404'
 
-      - name: Run retry and alternative-routing tests
+      - name: Build Release API DLL and run retry tests
         shell: pwsh
         run: dotnet test src/Api/ProtonVPN.Api.Tests/ProtonVPN.Api.Tests.csproj -c Release --filter 'FullyQualifiedName~RetryingHandlerTest|FullyQualifiedName~AlternativeHostHandlerTest'
 
-      - name: Publish the Windows x64 client
+      - name: Verify Release API DLL
         shell: pwsh
         run: |
-          $output = Join-Path $env:RUNNER_TEMP 'protonvpn-win-x64'
-          dotnet publish src/Client/ProtonVPN.Client/ProtonVPN.Client.csproj -c Release -p:Platform=x64 -r win-x64 --self-contained true -o $output
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          $client = Get-ChildItem -Path $output -File -Filter 'ProtonVPN*.exe'
-          if (-not $client) { throw 'The Windows client executable is missing from publish output.' }
-          if (-not (Test-Path (Join-Path $output 'ProtonVPN.Api.dll'))) { throw 'The patched API assembly is missing from publish output.' }
-          @'
-          Unofficial development build from ProtonVPN/win-app v5.1.10.
-          This archive contains the compiled Windows client. It is not a signed
-          installer and does not install or bundle the VPN services or drivers.
-          '@ | Set-Content -Path (Join-Path $output 'BUILD-NOTES.txt') -Encoding utf8
+          $dll = Get-Item 'src/bin/ProtonVPN.Api.dll' -ErrorAction Stop
+          $version = [System.Reflection.AssemblyName]::GetAssemblyName($dll.FullName).Version
+          if ($version -ne [version]'5.1.10.0') { throw "Unexpected API DLL version: $version" }
+          Get-FileHash -LiteralPath $dll.FullName -Algorithm SHA256
 
-      - name: Upload compiled client
+      - name: Upload only ProtonVPN.Api.dll
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: protonvpn-5.1.10-tls-retries-win-x64-dev
-          path: ${{ runner.temp }}/protonvpn-win-x64/
+          name: protonvpn-api-5.1.10-tls-retries
+          path: src/bin/ProtonVPN.Api.dll
           if-no-files-found: error
           retention-days: 7
