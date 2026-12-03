@@ -21,6 +21,8 @@ using System;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Security.Authentication;
+using System.Threading;
 using System.Threading.Tasks;
 using FluentAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -137,6 +139,36 @@ namespace ProtonVPN.Api.Tests.Handlers.Retries
 
             // Assert
             action.Should().ThrowAsync<TimeoutRejectedException>();
+        }
+
+        [TestMethod]
+        [DataRow(true, 1)]
+        [DataRow(false, 2)]
+        public async Task It_ShouldSkipTlsAuthenticationRetriesButKeepTransientRetries(bool isTlsFailure, int expectedAttempts)
+        {
+            HttpRequestException failure = isTlsFailure
+                ? new HttpRequestException("TLS handshake failed", new AuthenticationException("Certificate rejected"))
+                : new HttpRequestException("Transient transport failure");
+            using FailingHttpHandler innerHandler = new(failure);
+            using RetryingHandler handler = new(GetRetryPolicyProvider(1)) { InnerHandler = innerHandler };
+            using HttpClient client = new(handler);
+
+            Func<Task> sendAsync = () => client.GetAsync(BASE_API_URL);
+
+            var result = await sendAsync.Should().ThrowAsync<HttpRequestException>();
+            result.Which.Should().BeSameAs(failure);
+            innerHandler.Attempts.Should().Be(expectedAttempts);
+        }
+
+        private sealed class FailingHttpHandler(HttpRequestException failure) : HttpMessageHandler
+        {
+            public int Attempts { get; private set; }
+
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                Attempts++;
+                return Task.FromException<HttpResponseMessage>(failure);
+            }
         }
 
         private IRetryPolicyProvider GetRetryPolicyProvider(int retryCount)

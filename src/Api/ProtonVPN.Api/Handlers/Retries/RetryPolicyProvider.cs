@@ -20,6 +20,7 @@
 using System;
 using System.Net;
 using System.Net.Http;
+using System.Security.Authentication;
 using System.Threading.Tasks;
 using Polly;
 using Polly.Retry;
@@ -99,7 +100,7 @@ namespace ProtonVPN.Api.Handlers.Retries
         private AsyncRetryPolicy GetExceptionRetryPolicy(HttpRequestMessage request)
         {
             return Policy
-                .Handle<HttpRequestException>()
+                .Handle<HttpRequestException>(exception => exception.GetBaseException() is not AuthenticationException)
                 .WaitAndRetryAsync(_retryCountProvider.GetRetryCount(request),
                     _sleepDurationProvider.RequestExceptionDurationFunction,
                     (exception, timeSpan, retryCount, _) =>
